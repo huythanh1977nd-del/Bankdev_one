@@ -760,22 +760,22 @@ def register():
 
         # Lấy số tài khoản lớn nhất
         row = conn.execute("""
-    SELECT MAX(account_number::BIGINT) AS max_account
-    FROM accounts
-    WHERE account_number ~ '^511135[0-9]{2}$'
-""").fetchone()
+            SELECT MAX(account_number::BIGINT) AS max_account
+            FROM accounts
+            WHERE account_number ~ '^511135[0-9]{2}$'
+        """).fetchone()
 
-if row and row["max_account"] is not None:
-    account_number = str(int(row["max_account"]) + 1)
-else:
-    account_number = "51113526"
+        # Tạo số tài khoản tiếp theo
+        if row and row["max_account"] is not None:
+            account_number = str(
+                int(row["max_account"]) + 1
+            )
+        else:
+            account_number = "51113526"
 
         # Kiểm tra giới hạn 8 chữ số
         if len(account_number) != 8:
-
-            raise ValueError(
-                "Account number limit reached"
-            )
+            raise ValueError("Account number limit reached")
 
         # Tạo tài khoản mới
         conn.execute("""
@@ -793,6 +793,7 @@ else:
             created_at
         ))
 
+        # Lưu dữ liệu vào PostgreSQL
         conn.commit()
 
     except Exception:
@@ -805,17 +806,15 @@ else:
 
         conn.close()
 
+    # Trả kết quả cho client
     return jsonify({
-
         "status": "success",
         "message": "Account created",
         "account_number": account_number,
         "api_key": api_key,
         "balance": 0,
         "created_at": created_at
-
     }), 201
-
 
 
 # ============================================================
