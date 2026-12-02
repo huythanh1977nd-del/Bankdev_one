@@ -779,30 +779,30 @@ def register():
             LOCK TABLE accounts IN EXCLUSIVE MODE
         """)
 
-        # Lấy số tài khoản lớn nhất có 12 chữ số
-        row = conn.execute("""
-            SELECT MAX(account_number::BIGINT) AS max_account
-            FROM accounts
-            WHERE account_number ~ '^511135[0-9]{6}$'
-        """).fetchone()
+       # Lấy số tài khoản lớn nhất
+row = conn.execute("""
+    SELECT MAX(account_number::BIGINT) AS max_account
+    FROM accounts
+    WHERE account_number ~ '^511135[0-9]{6}$'
+""").fetchone()
 
-        # Cấp số tài khoản tiếp theo
-        if row and row["max_account"] is not None:
+# Xác định số tài khoản tiếp theo
+if row and row["max_account"] is not None:
 
-            next_account = int(row["max_account"]) + 1
+    max_account = int(row["max_account"])
 
-        else:
+    next_account = max_account + 1
 
-            next_account = 511135000001
+else:
 
-        # Kiểm tra giới hạn 12 chữ số
-        if next_account > 511135999999:
+    next_account = 511135000001
 
-            raise ValueError(
-                "Account number limit reached"
-            )
+# Kiểm tra giới hạn 12 chữ số
+if next_account > 511135999999:
 
-        account_number = str(next_account)
+    raise ValueError("Account number limit reached")
+
+account_number = str(next_account)
 
         # Tạo tài khoản trong PostgreSQL
         conn.execute("""
