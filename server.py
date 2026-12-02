@@ -765,22 +765,28 @@ def register():
             WHERE account_number ~ '^511135[0-9]{2}$'
         """).fetchone()
 
-        # Tạo số tài khoản tiếp theo
-        if row and row["max_account"] is not None:
-            account_number = str(
-                int(row["max_account"]) + 1
-            )
-        else:
-            account_number = "51113526"
+        # Xác định số tài khoản tiếp theo
+        if row is not None and row["max_account"] is not None:
 
-        # Kiểm tra giới hạn 8 chữ số
-        if len(account_number) != 8:
+            max_account = int(row["max_account"])
+
+            if max_account < 51113525:
+                next_account = 51113526
+            else:
+                next_account = max_account + 1
+
+        else:
+            next_account = 51113526
+
+        # Kiểm tra giới hạn số tài khoản
+        if next_account > 51113599:
             raise ValueError("Account number limit reached")
+
+        account_number = str(next_account)
 
         # Tạo tài khoản mới
         conn.execute("""
-            INSERT INTO accounts
-            (
+            INSERT INTO accounts (
                 account_number,
                 api_key_hash,
                 balance,
