@@ -167,35 +167,52 @@ def generate_transaction_id(prefix="TX"):
     )
 
 
+# ==========================================
+# 1. GENERATE ACCOUNT NUMBER - 12 DIGITS
+# ==========================================
+
 def generate_account_number():
 
     conn = get_db()
 
     try:
+
         row = conn.execute("""
-            SELECT MAX(account_number::BIGINT)
+            SELECT MAX(account_number::BIGINT) AS max_account
             FROM accounts
-            WHERE account_number ~ '^511135[0-9]{2}$'
+            WHERE account_number ~ '^511135[0-9]{6}$'
         """).fetchone()
 
         if row and row["max_account"] is not None:
-            number = str(int(row[0]) + 1)
-        else:
-            number = "51113526"
 
-        if len(number) != 8:
-            raise ValueError("Đã vượt giới hạn số tài khoản 8 chữ số")
+            number = str(int(row["max_account"]) + 1)
+
+        else:
+
+            number = "511135000001"
+
+        if len(number) != 12:
+            raise ValueError("Đã vượt giới hạn số tài khoản 12 chữ số")
 
         return number
 
     finally:
+
         conn.close()
 
+
+# ==========================================
+# 2. GENERATE API KEY
+# ==========================================
 
 def generate_api_key():
 
     return "sk_live_" + secrets.token_urlsafe(32)
 
+
+# ==========================================
+# 3. HASH API KEY - SHA256
+# ==========================================
 
 def hash_api_key(api_key):
 
@@ -740,51 +757,54 @@ def health():
 
 
 # ============================================================
-# REGISTER ACCOUNT
+# REGISTER ACCOUNT - BANKDEV ONE
 # ============================================================
 
 @app.post("/api/register")
 def register():
 
     api_key = generate_api_key()
+    api_key_hash = hash_api_key(api_key)
     created_at = now_utc()
 
     conn = get_db()
 
     try:
 
-        # Khóa bảng để tránh cấp trùng số tài khoản
+        # Bắt đầu transaction
+        conn.execute("BEGIN")
+
+        # Khóa bảng tránh cấp trùng số tài khoản
         conn.execute("""
             LOCK TABLE accounts IN EXCLUSIVE MODE
         """)
 
-        # Lấy số tài khoản lớn nhất
+        # Lấy số tài khoản lớn nhất có 12 chữ số
         row = conn.execute("""
             SELECT MAX(account_number::BIGINT) AS max_account
             FROM accounts
-            WHERE account_number ~ '^511135[0-9]{2}$'
+            WHERE account_number ~ '^511135[0-9]{6}$'
         """).fetchone()
 
-        # Xác định số tài khoản tiếp theo
-        if row is not None and row["max_account"] is not None:
+        # Cấp số tài khoản tiếp theo
+        if row and row["max_account"] is not None:
 
-            max_account = int(row["max_account"])
-
-            if max_account < 51113525:
-                next_account = 51113526
-            else:
-                next_account = max_account + 1
+            next_account = int(row["max_account"]) + 1
 
         else:
-            next_account = 51113526
 
-        # Kiểm tra giới hạn số tài khoản
-        if next_account > 51113599:
-            raise ValueError("Account number limit reached")
+            next_account = 511135000001
+
+        # Kiểm tra giới hạn 12 chữ số
+        if next_account > 511135999999:
+
+            raise ValueError(
+                "Account number limit reached"
+            )
 
         account_number = str(next_account)
 
-        # Tạo tài khoản mới
+        # Tạo tài khoản trong PostgreSQL
         conn.execute("""
             INSERT INTO accounts (
                 account_number,
@@ -792,34 +812,50 @@ def register():
                 balance,
                 created_at
             )
-            VALUES (%s, %s, 0, %s)
+            VALUES (%s, %s, %s, %s)
         """, (
             account_number,
-            hash_api_key(api_key),
+            api_key_hash,
+            0,
             created_at
         ))
 
-        # Lưu dữ liệu vào PostgreSQL
+        # Xác nhận lưu dữ liệu
         conn.commit()
 
     except Exception:
 
         conn.rollback()
-        app.logger.exception("REGISTER ACCOUNT FAILED")
+
+        app.logger.exception(
+            "REGISTER ACCOUNT FAILED"
+        )
+
         raise
 
     finally:
 
         conn.close()
 
-    # Trả kết quả cho client
+    # Trả thông tin tài khoản cho khách hàng
     return jsonify({
+
         "status": "success",
-        "message": "Account created",
-        "account_number": account_number,
-        "api_key": api_key,
-        "balance": 0,
-        "created_at": created_at
+
+        "message": "Account created successfully",
+
+        "data": {
+
+            "account_number": account_number,
+
+            "api_key": api_key,
+
+            "balance": 0,
+
+            "created_at": created_at
+
+        }
+
     }), 201
 
 
