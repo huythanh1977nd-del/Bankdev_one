@@ -178,7 +178,7 @@ def generate_account_number():
             WHERE account_number ~ '^511135[0-9]{2}$'
         """).fetchone()
 
-        if row and row[0]:
+        if row and row["max_account"] is not None:
             number = str(int(row[0]) + 1)
         else:
             number = "51113526"
@@ -753,26 +753,37 @@ def register():
 
     try:
 
-        # Lock bảng để tránh hai yêu cầu cấp cùng số
+        # Khóa bảng để tránh cấp trùng số tài khoản
         conn.execute("""
             LOCK TABLE accounts IN EXCLUSIVE MODE
         """)
 
+        # Lấy số tài khoản lớn nhất
         row = conn.execute("""
-            SELECT MAX(account_number)
+            SELECT MAX(account_number::BIGINT) AS max_account
             FROM accounts
             WHERE account_number ~ '^511135[0-9]{2}$'
         """).fetchone()
 
-        if row and row[0]:
-            account_number = str(int(row[0]) + 1)
+        # Đọc kết quả đúng với dict_row
+        if row and row["max_account"] is not None:
+
+            account_number = str(
+                int(row["max_account"]) + 1
+            )
+
         else:
+
             account_number = "51113526"
 
         # Kiểm tra giới hạn 8 chữ số
         if len(account_number) != 8:
-            raise ValueError("Account number limit reached")
 
+            raise ValueError(
+                "Account number limit reached"
+            )
+
+        # Tạo tài khoản mới
         conn.execute("""
             INSERT INTO accounts
             (
@@ -793,6 +804,7 @@ def register():
     except Exception:
 
         conn.rollback()
+        app.logger.exception("REGISTER ACCOUNT FAILED")
         raise
 
     finally:
@@ -809,6 +821,7 @@ def register():
         "created_at": created_at
 
     }), 201
+
 
 
 # ============================================================
