@@ -756,8 +756,10 @@ def health():
     })
 
 
+
 # ============================================================
 # REGISTER ACCOUNT - BANKDEV ONE
+# PostgreSQL NEON
 # ============================================================
 
 @app.post("/api/register")
@@ -779,30 +781,33 @@ def register():
             LOCK TABLE accounts IN EXCLUSIVE MODE
         """)
 
-       # Lấy số tài khoản lớn nhất
-row = conn.execute("""
-    SELECT MAX(account_number::BIGINT) AS max_account
-    FROM accounts
-    WHERE account_number ~ '^511135[0-9]{6}$'
-""").fetchone()
+        # Lấy số tài khoản lớn nhất có 12 chữ số
+        row = conn.execute("""
+            SELECT MAX(account_number::BIGINT) AS max_account
+            FROM accounts
+            WHERE account_number ~ '^511135[0-9]{6}$'
+        """).fetchone()
 
-# Xác định số tài khoản tiếp theo
-if row and row["max_account"] is not None:
+        # Xác định số tài khoản tiếp theo
+        if row and row["max_account"] is not None:
 
-    max_account = int(row["max_account"])
+            max_account = int(row["max_account"])
 
-    next_account = max_account + 1
+            next_account = max_account + 1
 
-else:
+        else:
 
-    next_account = 511135000001
+            next_account = 511135000001
 
-# Kiểm tra giới hạn 12 chữ số
-if next_account > 511135999999:
+        # Kiểm tra giới hạn 12 chữ số
+        if next_account > 511135999999:
 
-    raise ValueError("Account number limit reached")
+            raise ValueError(
+                "Account number limit reached"
+            )
 
-account_number = str(next_account)
+        # Chuyển số tài khoản thành chuỗi
+        account_number = str(next_account)
 
         # Tạo tài khoản trong PostgreSQL
         conn.execute("""
@@ -837,7 +842,7 @@ account_number = str(next_account)
 
         conn.close()
 
-    # Trả thông tin tài khoản cho khách hàng
+    # Trả kết quả cho client
     return jsonify({
 
         "status": "success",
