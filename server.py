@@ -760,21 +760,15 @@ def register():
 
         # Lấy số tài khoản lớn nhất
         row = conn.execute("""
-            SELECT MAX(account_number::BIGINT) AS max_account
-            FROM accounts
-            WHERE account_number ~ '^511135[0-9]{2}$'
-        """).fetchone()
+    SELECT MAX(account_number::BIGINT) AS max_account
+    FROM accounts
+    WHERE account_number ~ '^511135[0-9]{2}$'
+""").fetchone()
 
-        # Đọc kết quả đúng với dict_row
-        if row and row["max_account"] is not None:
-
-            account_number = str(
-                int(row["max_account"]) + 1
-            )
-
-        else:
-
-            account_number = "51113526"
+if row and row["max_account"] is not None:
+    account_number = str(int(row["max_account"]) + 1)
+else:
+    account_number = "51113526"
 
         # Kiểm tra giới hạn 8 chữ số
         if len(account_number) != 8:
